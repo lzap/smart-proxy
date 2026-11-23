@@ -69,12 +69,40 @@ jobs:
       - name: Run rake test
         run: bundle exec rake test
 
+  kea_integration:
+    name: Kea integration
+    runs-on: ubuntu-24.04
+    needs:
+      - setup_matrix
+    steps:
+      - run: sudo apt-get update
+      - run: sudo apt-get -qq -y install build-essential libcurl4-openssl-dev zlib1g-dev libvirt-dev libsystemd-dev libkrb5-dev
+      - name: Check out Smart Proxy PR
+        uses: actions/checkout@v7
+      - name: Check out integration tests
+        uses: actions/checkout@v7
+        with:
+          repository: lzap/smart-proxy-ext-test
+          ref: ${{ vars.SMART_PROXY_EXT_TEST_REF || '717ba27216a4927f168f4f7937197bddb894c57a' }}
+          path: smart-proxy-ext-test
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ fromJson(needs.setup_matrix.outputs.matrix).ruby[0] }}
+          bundler-cache: true
+      - name: Run Kea integration tests
+        env:
+          PROJECT_ROOT: ${{ github.workspace }}
+          CONTAINER_ENGINE: docker
+        run: ${{ github.workspace }}/smart-proxy-ext-test/bin/test-integration
+
   result:
     if: always()
     name: Test suite
     runs-on: ubuntu-24.04
     needs:
       - tests
+      - kea_integration
     steps:
       - name: Decide whether the needed jobs succeeded or failed
         uses: re-actors/alls-green@release/v1
